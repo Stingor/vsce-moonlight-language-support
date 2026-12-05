@@ -30,7 +30,7 @@
     "bugs": {
         "url": "https://github.com/Stingor/vsce-moonlight-language-support/issues"
     },
-    "version": "1.8.1",
+    "version": "1.9.0",
     "engines": {
         "vscode": "^1.120.0"
     },
@@ -76,6 +76,11 @@
                 "title": "Entourer d'un code couleur"
             },
             {
+                "command": "rathena.convertToMesitemcell",
+                "title": "Convertir en mesitemcell",
+                "category": "Moonlight"
+            },
+            {
                 "command": "rathena.reloadNpcFile",
                 "title": "Recharger ce script sur le serveur",
                 "category": "Moonlight",
@@ -92,6 +97,11 @@
                 {
                     "when": "editorHasSelection && editorLangId == rathena",
                     "command": "rathena.wrapWithColorCodes",
+                    "group": "1_modification"
+                },
+                {
+                    "when": "editorHasSelection && editorLangId == rathena",
+                    "command": "rathena.convertToMesitemcell",
                     "group": "1_modification"
                 },
                 {

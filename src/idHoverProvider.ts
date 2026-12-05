@@ -104,7 +104,18 @@ function whatOf (ref: IdRef): string {
   return ref.id !== undefined ? `${noun} ${ref.id}` : `${noun} « ${ref.constant ?? ref.aegis ?? ''} »`
 }
 
-export function registerIdHover (context: vscode.ExtensionContext): void {
+// Les tables des objets, pour une commande qui en a besoin hors du survol.
+export interface ItemTables {
+  // L'entrée d'une désignation, si le serveur la connaît.
+  entryOf: (ref: IdRef) => DbEntry | undefined
+  all: Iterable<DbEntry>
+  // La constante de script de l'objet, ou rien (voir `constantOf`).
+  constantOf: (entry: DbEntry) => string | undefined
+}
+
+export type ItemTablesFor = (doc: vscode.TextDocument) => Promise<ItemTables | undefined>
+
+export function registerIdHover (context: vscode.ExtensionContext): ItemTablesFor {
   const cache = new Map<string, Promise<Tables>>()
   const diagnostics = vscode.languages.createDiagnosticCollection('moonlight-identifiants')
   const pending = new Map<string, NodeJS.Timeout>()
@@ -240,4 +251,14 @@ export function registerIdHover (context: vscode.ExtensionContext): void {
     }, '"')
   )
   vscode.workspace.textDocuments.forEach(checkLater)
+
+  return async doc => {
+    const tables = await tablesFor(doc)
+    if (tables === undefined) return undefined
+    return {
+      entryOf: ref => entryOf(tables, ref),
+      all: tables.item.byId.values(),
+      constantOf: entry => constantOf('item', entry, tables.reserved, tables.item.shared)
+    }
+  }
 }

@@ -8,6 +8,7 @@ import { registerEncodingGuard } from './encoding'
 import { registerNavigation } from './navigation'
 import { registerReloadCommand } from './reloadCommand'
 import { registerIdHover } from './idHoverProvider'
+import { registerItemCell } from './itemCellCommand'
 import { registerAssist } from './assist'
 import { registerSpokenLineHandler } from './uriHandler'
 
@@ -31,7 +32,8 @@ export function activate (context: vscode.ExtensionContext): void {
   registerColorDecorations(context)
   const index = registerNavigation(context)
   registerReloadCommand(context)
-  registerIdHover(context)
+  const itemTables = registerIdHover(context)
+  registerItemCell(context, itemTables)
   registerAssist(context, index)
   registerSpokenLineHandler(context)
   context.subscriptions.push(

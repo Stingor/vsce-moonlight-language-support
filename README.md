@@ -116,6 +116,11 @@ La fenêtre qui reçoit l'adresse doit voir le fichier : pour la prod, celle con
   - après `goto` ou `callsub`, les étiquettes du PNJ ;
   - dans la chaîne d'un `callfunc`, les fonctions ; d'un `donpcevent`, `doevent`, `addtimer`, `deltimer`, ou de l'événement d'un `monster` / `areamonster`, les événements « Pnj::OnX » ; d'un `enablenpc`, `disablenpc`, `hideonnpc`…, les PNJ par leur nom unique.
 - **Renommer** (`F2`) une étiquette ou une fonction locale : sa définition, ses `goto`, `callsub`, appels et `menu`, dans son PNJ seulement, sans tenir compte de la casse — comme le moteur. Une étiquette `On…` est un événement qu'un autre PNJ peut appeler par son nom : elle ne se renomme pas d'ici, et un nouveau nom ne peut pas en devenir une.
+- **Convertir en mesitemcell** (clic droit sur le nom d'un objet sélectionné dans le texte d'un dialogue) : `mes "Apporte 10 Jellopies, vite."` devient `mes "Apporte 10 " + mesitemcell(Jellopy) + ", vite."`, avec l'icône et le lien de l'objet en jeu.
+  - L'objet se cherche d'abord parmi ceux que le script désigne (`countitem`, `delitem`, `getitem`…), le plus proche l'emportant ; le nom se compare sans casse ni accents, et un pluriel (« Jellopies », « Red Potions ») suffit.
+  - Sinon, un nom exact porté par un seul objet de toute la table.
+  - Sinon, une liste à choisir : les objets du script d'abord, puis toute la table, filtrée par le texte sélectionné.
+  - L'appel prend la constante de l'objet (`Jellopy`), ou son numéro s'il n'en a pas. Au ras d'un guillemet, la moitié vide de la chaîne disparaît.
 
 ## Grammaire
 
