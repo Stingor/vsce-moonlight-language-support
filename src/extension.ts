@@ -32,8 +32,7 @@ export function activate (context: vscode.ExtensionContext): void {
   registerColorDecorations(context)
   const index = registerNavigation(context)
   registerReloadCommand(context)
-  const itemTables = registerIdHover(context)
-  registerItemCell(context, itemTables)
+  registerItemCell(context, registerIdHover(context))
   registerAssist(context, index)
   registerSpokenLineHandler(context)
   context.subscriptions.push(

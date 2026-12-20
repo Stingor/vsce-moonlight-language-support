@@ -30,7 +30,7 @@
     "bugs": {
         "url": "https://github.com/Stingor/vsce-moonlight-language-support/issues"
     },
-    "version": "1.9.0",
+    "version": "1.10.0",
     "engines": {
         "vscode": "^1.120.0"
     },
@@ -81,6 +81,11 @@
                 "category": "Moonlight"
             },
             {
+                "command": "rathena.convertToMesmoblink",
+                "title": "Convertir en mesmoblink",
+                "category": "Moonlight"
+            },
+            {
                 "command": "rathena.reloadNpcFile",
                 "title": "Recharger ce script sur le serveur",
                 "category": "Moonlight",
@@ -102,6 +107,11 @@
                 {
                     "when": "editorHasSelection && editorLangId == rathena",
                     "command": "rathena.convertToMesitemcell",
+                    "group": "1_modification"
+                },
+                {
+                    "when": "editorHasSelection && editorLangId == rathena",
+                    "command": "rathena.convertToMesmoblink",
                     "group": "1_modification"
                 },
                 {

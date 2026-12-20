@@ -51,6 +51,43 @@ describe('rankCandidates et confidentChoice', () => {
     assert.equal(confidentChoice(ranked), undefined)
   })
 
+  it('reconnaît un nom composé qui ne partage qu\'un mot avec la table', () => {
+    const skin = item(6689, 'BurningSkin', 'Burning Bug Skin')
+    assert.equal(nameMatch('Burning Insect Shells', 'Burning Bug Skin'), NameMatch.SharedWord)
+    assert.equal(nameMatch('Golden Insect Shells', 'Burning Bug Skin'), NameMatch.None)
+    const ranked = rankCandidates('Burning Insect Shells', [{ entry: JELLOPY, distance: 2 }, { entry: skin, distance: 30 }])
+    assert.equal(confidentChoice(ranked, true)?.entry, skin)
+    // Dans toute la table, un mot commun ne désigne rien.
+    assert.equal(confidentChoice(ranked), undefined)
+  })
+
+  it('préfère, à correspondance égale, le nom qui partage le plus de mots', () => {
+    const ranked = rankCandidates('Burning Skin Shells', [
+      { entry: item(1, 'Burning_Heart', 'Burning Heart'), distance: 1 },
+      { entry: item(6689, 'BurningSkin', 'Burning Bug Skin'), distance: 50 }
+    ])
+    assert.equal(ranked[0].entry.id, 6689)
+  })
+
+  it('prend la plus proche quand l\'autre est dans un autre passage', () => {
+    const skin = item(6689, 'BurningSkin', 'Burning Bug Skin')
+    const feather = item(6691, 'BurningFeather', 'Burning Feather')
+    const far = rankCandidates('Burning Insect Shells', [{ entry: skin, distance: 900 }, { entry: feather, distance: 25000 }])
+    assert.equal(confidentChoice(far, true)?.entry, skin)
+    const near = rankCandidates('Burning Insect Shells', [{ entry: skin, distance: 900 }, { entry: feather, distance: 1200 }])
+    assert.equal(confidentChoice(near, true), undefined)
+  })
+
+  it('lit des mots soudés comme séparés', () => {
+    assert.equal(nameMatch('Firebugs', 'Fire Bug'), NameMatch.Plural)
+    assert.equal(nameMatch('Fire Bug', 'Firebug'), NameMatch.Exact)
+  })
+
+  it('lit le nom Aegis d\'un monstre en majuscules', () => {
+    const firebug = item(1765, 'FIREBUG', 'Firebug')
+    assert.equal(confidentChoice(rankCandidates('Firebugs', [{ entry: firebug, distance: 4 }]))?.entry, firebug)
+  })
+
   it('laisse choisir quand deux objets portent le même nom', () => {
     const twin = item(11501, 'Red_Potion_', 'Red Potion')
     assert.equal(confidentChoice(rankCandidates('Red Potion', [{ entry: RED_POTION, distance: 0 }, { entry: twin, distance: 0 }])), undefined)

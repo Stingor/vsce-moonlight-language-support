@@ -1,26 +1,31 @@
 'use strict'
 
-// « CONVERTIR EN MESITEMCELL » : le nom d'un objet écrit en clair dans un
-// dialogue devient un appel `mesitemcell(Objet)`, qui l'affiche avec son
-// icône et le rend cliquable. Aucune dépendance à vscode.
+// « CONVERTIR EN MESITEMCELL » ET « EN MESMOBLINK » : le nom d'un objet ou
+// d'un monstre écrit en clair dans un dialogue devient un appel
+// `mesitemcell(Objet)` ou `mesmoblink(MOB_X)`, qui le rend cliquable en jeu.
+// Aucune dépendance à vscode.
 //
-// L'objet se cherche d'abord dans le script lui-même : le nom écrit dans un
-// `mes` est presque toujours celui d'un objet qu'un `countitem`, un `delitem`
-// ou un `getitem` voisin désigne. Le plus proche l'emporte.
+// L'entrée se cherche d'abord dans le script lui-même : le nom écrit dans un
+// `mes` est presque toujours celui qu'un `countitem`, un `delitem`, un
+// `monster` voisin désigne. Le plus proche l'emporte.
 
 import { type DbEntry } from './idHover'
 import { type StringRegion, contentOf } from './lexer'
 
-// Plus court, un nom contenu dans un autre ne dit plus rien (« Ore » dans « Oridecon Ore »).
+// Plus court, un nom contenu dans un autre ne dit plus rien (« Ore » dans
+// « Oridecon Ore ») ; un mot en commun non plus (« of », « the », « de »).
 const MIN_CONTAINED_LENGTH = 4
 
 export const enum NameMatch {
   None = 0,
+  // Un mot en commun : le dialogue dit « Burning Insect Shells » d'un objet
+  // que la table nomme « Burning Bug Skin ».
+  SharedWord = 1,
   // L'un contient l'autre : « Potion » et « Red Potion ».
-  Contained = 1,
+  Contained = 2,
   // Au pluriel : « Jellopies », « Apples ».
-  Plural = 2,
-  Exact = 3
+  Plural = 3,
+  Exact = 4
 }
 
 // Sans casse, sans accents, sans ponctuation, espaces réduites.
@@ -38,15 +43,31 @@ function singulars (name: string): string[] {
   return forms
 }
 
+// Deux mots de même sens, à la marque du pluriel près.
+function sameWord (a: string, b: string): boolean {
+  return a === b || singulars(a).includes(b) || singulars(b).includes(a)
+}
+
+// Le nombre de mots de `a` que `b` porte aussi, parmi ceux assez longs pour dire quelque chose.
+export function sharedWords (a: string, b: string): number {
+  const others = normalizeName(b).split(' ').filter(word => word.length >= MIN_CONTAINED_LENGTH)
+  return normalizeName(a).split(' ')
+    .filter(word => word.length >= MIN_CONTAINED_LENGTH && others.some(other => sameWord(word, other))).length
+}
+
 export function nameMatch (selected: string, itemName: string): NameMatch {
   const a = normalizeName(selected)
   const b = normalizeName(itemName)
   if (a === '' || b === '') return NameMatch.None
-  if (a === b) return NameMatch.Exact
-  if (singulars(a).includes(b)) return NameMatch.Plural
+  // Les mots soudés comptent comme séparés : « Firebugs » est le « Fire Bug » de la table.
+  const joinedA = a.replace(/ /g, '')
+  const joinedB = b.replace(/ /g, '')
+  if (joinedA === joinedB) return NameMatch.Exact
+  if (singulars(joinedA).includes(joinedB)) return NameMatch.Plural
   const shorter = a.length < b.length ? a : b
   const longer = a.length < b.length ? b : a
   if (shorter.length >= MIN_CONTAINED_LENGTH && ` ${longer} `.includes(` ${shorter} `)) return NameMatch.Contained
+  if (sharedWords(a, b) > 0) return NameMatch.SharedWord
   return NameMatch.None
 }
 
@@ -58,29 +79,57 @@ export interface ItemCandidate {
 
 export interface RankedCandidate extends ItemCandidate {
   match: NameMatch
+  // Mots communs à la sélection et au nom : départage deux correspondances partielles.
+  shared: number
 }
 
-// Les objets du script dont le nom répond à la sélection : meilleure
-// correspondance d'abord, puis le plus proche. Un objet désigné plusieurs fois
-// ne compte qu'une fois, à sa distance la plus courte.
+// Le nom Aegis lu comme un nom : `Red_Potion` → « Red Potion », `BurningSkin` → « Burning Skin ».
+function aegisWords (aegis: string): string {
+  return aegis.replace(/_/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2')
+}
+
+// Les entrées du script dont le nom répond à la sélection : meilleure
+// correspondance d'abord, puis le plus de mots communs, puis le plus proche.
+// Une entrée désignée plusieurs fois ne compte qu'une fois, à sa distance la
+// plus courte.
 export function rankCandidates (selected: string, candidates: ItemCandidate[]): RankedCandidate[] {
   const best = new Map<number, RankedCandidate>()
   for (const candidate of candidates) {
-    const match = Math.max(nameMatch(selected, candidate.entry.name), nameMatch(selected, candidate.entry.aegis.replace(/_/g, ' ')))
+    const aegis = aegisWords(candidate.entry.aegis)
+    const match = Math.max(nameMatch(selected, candidate.entry.name), nameMatch(selected, aegis))
     if (match === NameMatch.None) continue
+    const shared = Math.max(sharedWords(selected, candidate.entry.name), sharedWords(selected, aegis))
     const known = best.get(candidate.entry.id)
     if (known === undefined || match > known.match || (match === known.match && candidate.distance < known.distance)) {
-      best.set(candidate.entry.id, { ...candidate, match })
+      best.set(candidate.entry.id, { ...candidate, match, shared })
     }
   }
-  return [...best.values()].sort((x, y) => y.match !== x.match ? y.match - x.match : x.distance - y.distance)
+  return [...best.values()].sort((x, y) =>
+    y.match !== x.match ? y.match - x.match : y.shared !== x.shared ? y.shared - x.shared : x.distance - y.distance)
+}
+
+// À égalité de nom, une désignation ce facteur de fois plus loin appartient à
+// un autre passage du script.
+const CLEAR_LEAD_FACTOR = 4
+
+// Le premier l'emporte sur le second, qui le vaut par le nom, par la seule distance.
+function clearlyCloser (first: RankedCandidate, second: RankedCandidate): boolean {
+  if (second.match !== first.match || second.shared !== first.shared) return true
+  return second.distance >= first.distance * CLEAR_LEAD_FACTOR && second.distance > first.distance
 }
 
 // Un seul candidat sûr : le meilleur, s'il est exact ou au pluriel et que
 // personne ne le vaut à égalité. Sinon, c'est au joueur de choisir.
-export function confidentChoice (ranked: RankedCandidate[]): RankedCandidate | undefined {
+//
+// Dans le script, une entrée suffit même par un mot, si elle est SEULE à
+// répondre ou si la suivante qui la vaut est bien plus loin : le dialogue
+// parle de ce que le `delitem` voisin retire, sous un autre nom. Dans toute
+// la table, un mot commun ne désigne rien.
+export function confidentChoice (ranked: RankedCandidate[], fromScript = false): RankedCandidate | undefined {
   const [first, second] = ranked
-  if (first === undefined || first.match < NameMatch.Plural) return undefined
+  if (first === undefined) return undefined
+  if (fromScript && (second === undefined || clearlyCloser(first, second))) return first
+  if (first.match < NameMatch.Plural) return undefined
   if (second !== undefined && second.match === first.match && second.distance === first.distance) return undefined
   return first
 }

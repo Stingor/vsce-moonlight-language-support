@@ -104,18 +104,20 @@ function whatOf (ref: IdRef): string {
   return ref.id !== undefined ? `${noun} ${ref.id}` : `${noun} « ${ref.constant ?? ref.aegis ?? ''} »`
 }
 
-// Les tables des objets, pour une commande qui en a besoin hors du survol.
-export interface ItemTables {
-  // L'entrée d'une désignation, si le serveur la connaît.
+// La table d'un genre (objets, monstres), pour une commande qui en a besoin hors du survol.
+export interface KindTable {
+  // L'entrée d'une désignation de ce genre, si le serveur la connaît.
   entryOf: (ref: IdRef) => DbEntry | undefined
-  all: Iterable<DbEntry>
-  // La constante de script de l'objet, ou rien (voir `constantOf`).
+  all: readonly DbEntry[]
+  // La constante de script de l'entrée, ou rien (voir `constantOf`).
   constantOf: (entry: DbEntry) => string | undefined
 }
 
-export type ItemTablesFor = (doc: vscode.TextDocument) => Promise<ItemTables | undefined>
+export type NamedKind = 'item' | 'mob'
 
-export function registerIdHover (context: vscode.ExtensionContext): ItemTablesFor {
+export type KindTableFor = (doc: vscode.TextDocument, kind: NamedKind) => Promise<KindTable | undefined>
+
+export function registerIdHover (context: vscode.ExtensionContext): KindTableFor {
   const cache = new Map<string, Promise<Tables>>()
   const diagnostics = vscode.languages.createDiagnosticCollection('moonlight-identifiants')
   const pending = new Map<string, NodeJS.Timeout>()
@@ -252,13 +254,13 @@ export function registerIdHover (context: vscode.ExtensionContext): ItemTablesFo
   )
   vscode.workspace.textDocuments.forEach(checkLater)
 
-  return async doc => {
+  return async (doc, kind) => {
     const tables = await tablesFor(doc)
     if (tables === undefined) return undefined
     return {
-      entryOf: ref => entryOf(tables, ref),
-      all: tables.item.byId.values(),
-      constantOf: entry => constantOf('item', entry, tables.reserved, tables.item.shared)
+      entryOf: ref => ref.kind === kind ? entryOf(tables, ref) : undefined,
+      all: [...tables[kind].byId.values()],
+      constantOf: entry => constantOf(kind, entry, tables.reserved, tables[kind].shared)
     }
   }
 }

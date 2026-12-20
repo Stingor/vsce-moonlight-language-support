@@ -1,27 +1,40 @@
 'use strict'
 
-// La commande « Convertir en mesitemcell » du menu contextuel : voir itemCell.ts.
+// Les commandes « Convertir en mesitemcell » et « Convertir en mesmoblink »
+// du menu contextuel : voir itemCell.ts.
 
 import * as vscode from 'vscode'
 import { analyze } from './documentCache'
 import { type DbEntry } from './idHover'
-import { type ItemTables, type ItemTablesFor } from './idHoverProvider'
+import { type KindTable, type KindTableFor, type NamedKind } from './idHoverProvider'
 import { allRefs } from './idRefs'
 import { regionAt } from './lexer'
 import { blankRegions } from './scriptChecks'
 import { type ItemCandidate, confidentChoice, rankCandidates, replacementFor } from './itemCell'
 
-const COMMAND = 'rathena.convertToMesitemcell'
-const OUTSIDE_TEXT = 'Sélectionner le nom de l\'objet dans le texte d\'un dialogue, entre guillemets.'
+interface Conversion {
+  command: string
+  kind: NamedKind
+  // La fonction de moon/func.npc qui rend le nom cliquable.
+  call: string
+  noun: string
+}
 
-// Les objets que le script désigne, avec leur distance à la sélection.
-function scriptCandidates (doc: vscode.TextDocument, tables: ItemTables, at: number): ItemCandidate[] {
+const CONVERSIONS: Conversion[] = [
+  { command: 'rathena.convertToMesitemcell', kind: 'item', call: 'mesitemcell', noun: 'objet' },
+  { command: 'rathena.convertToMesmoblink', kind: 'mob', call: 'mesmoblink', noun: 'monstre' }
+]
+
+const outsideText = (noun: string): string =>
+  `Sélectionner le nom du ${noun} dans le texte d'un dialogue, entre guillemets.`
+
+// Les entrées que le script désigne, avec leur distance à la sélection.
+function scriptCandidates (doc: vscode.TextDocument, table: KindTable, at: number): ItemCandidate[] {
   const analysis = analyze(doc)
   const text = doc.getText()
   const candidates: ItemCandidate[] = []
   for (const ref of allRefs(text, blankRegions(text, analysis.regions), analysis.regions)) {
-    if (ref.kind !== 'item') continue
-    const entry = tables.entryOf(ref)
+    const entry = table.entryOf(ref)
     if (entry !== undefined) candidates.push({ entry, distance: Math.abs(ref.start - at) })
   }
   return candidates
@@ -33,25 +46,28 @@ function labelOf (entry: DbEntry): string {
 
 interface EntryPick extends vscode.QuickPickItem { entry: DbEntry }
 
-// Le choix du joueur : les objets du script d'abord, puis toute la table,
+// Le choix du joueur : les entrées du script d'abord, puis toute la table,
 // filtrée d'avance par le texte sélectionné.
-async function pickEntry (selected: string, nearby: DbEntry[], tables: ItemTables): Promise<DbEntry | undefined> {
-  const toPick = (entry: DbEntry, description: string): EntryPick =>
-    ({ label: labelOf(entry), description: `${entry.id} · ${entry.aegis}${description}`, entry })
+//
+// Celles du script restent affichées quel que soit le filtre : le texte
+// sélectionné peut ne ressembler en rien au nom que la table leur donne.
+async function pickEntry (selected: string, noun: string, nearby: DbEntry[], table: KindTable): Promise<DbEntry | undefined> {
+  const toPick = (entry: DbEntry, alwaysShow: boolean): EntryPick =>
+    ({ label: labelOf(entry), description: `${entry.id} · ${entry.aegis}`, alwaysShow, entry })
   const seen = new Set(nearby.map(entry => entry.id))
   const items: Array<EntryPick | vscode.QuickPickItem> = []
   if (nearby.length > 0) {
     items.push({ label: 'Dans ce script', kind: vscode.QuickPickItemKind.Separator })
-    items.push(...nearby.map(entry => toPick(entry, '')))
-    items.push({ label: 'Tous les objets', kind: vscode.QuickPickItemKind.Separator })
+    items.push(...nearby.map(entry => toPick(entry, true)))
+    items.push({ label: 'Toute la table', kind: vscode.QuickPickItemKind.Separator })
   }
-  for (const entry of tables.all) if (!seen.has(entry.id)) items.push(toPick(entry, ''))
+  for (const entry of table.all) if (!seen.has(entry.id)) items.push(toPick(entry, false))
 
   const quickPick = vscode.window.createQuickPick<EntryPick | vscode.QuickPickItem>()
   quickPick.items = items
   quickPick.value = selected
   quickPick.matchOnDescription = true
-  quickPick.placeholder = `Quel objet est « ${selected} » ?`
+  quickPick.placeholder = `Quel ${noun} est « ${selected} » ?`
   return await new Promise(resolve => {
     quickPick.onDidAccept(() => {
       const chosen = quickPick.selectedItems[0]
@@ -66,7 +82,7 @@ async function pickEntry (selected: string, nearby: DbEntry[], tables: ItemTable
   })
 }
 
-async function convert (editor: vscode.TextEditor, tablesFor: ItemTablesFor): Promise<void> {
+async function convert (editor: vscode.TextEditor, conversion: Conversion, tableFor: KindTableFor): Promise<void> {
   const doc = editor.document
   const selection = editor.selection
   if (selection.isEmpty) return
@@ -74,28 +90,28 @@ async function convert (editor: vscode.TextEditor, tablesFor: ItemTablesFor): Pr
   const end = doc.offsetAt(selection.end)
   const string = regionAt(analyze(doc).regions.strings, start)
   if (string === undefined || end > string.end) {
-    vscode.window.showWarningMessage(OUTSIDE_TEXT)
+    vscode.window.showWarningMessage(outsideText(conversion.noun))
     return
   }
-  const tables = await tablesFor(doc)
-  if (tables === undefined) {
-    vscode.window.showWarningMessage('Tables d\'objets introuvables : ouvrir le script depuis le dépôt du serveur (db/item_db.yml).')
+  const table = await tableFor(doc, conversion.kind)
+  if (table === undefined) {
+    vscode.window.showWarningMessage('Tables introuvables : ouvrir le script depuis le dépôt du serveur (db/item_db.yml, db/mob_db.yml).')
     return
   }
   const selected = doc.getText(selection).trim()
-  const ranked = rankCandidates(selected, scriptCandidates(doc, tables, start))
-  // Pas d'objet sûr dans le script : un nom exact dans toute la table suffit,
+  const ranked = rankCandidates(selected, scriptCandidates(doc, table, start))
+  // Pas d'entrée sûre dans le script : un nom exact dans toute la table suffit,
   // s'il est seul à le porter. Sinon, le joueur choisit.
-  const entry = confidentChoice(ranked)?.entry ??
-    confidentChoice(rankCandidates(selected, [...tables.all].map(e => ({ entry: e, distance: 0 }))))?.entry ??
-    await pickEntry(selected, ranked.map(candidate => candidate.entry), tables)
+  const entry = confidentChoice(ranked, true)?.entry ??
+    confidentChoice(rankCandidates(selected, table.all.map(e => ({ entry: e, distance: 0 }))))?.entry ??
+    await pickEntry(selected, conversion.noun, ranked.map(candidate => candidate.entry), table)
   if (entry === undefined) return
 
   // La constante se lit d'elle-même ; un nom qui n'en a pas passe par son numéro.
-  const call = `mesitemcell(${tables.constantOf(entry) ?? entry.id})`
+  const call = `${conversion.call}(${table.constantOf(entry) ?? entry.id})`
   const replacement = replacementFor(string, start, end, call)
   if (replacement === undefined) {
-    vscode.window.showWarningMessage(OUTSIDE_TEXT)
+    vscode.window.showWarningMessage(outsideText(conversion.noun))
     return
   }
   await editor.edit(builder => {
@@ -103,8 +119,10 @@ async function convert (editor: vscode.TextEditor, tablesFor: ItemTablesFor): Pr
   })
 }
 
-export function registerItemCell (context: vscode.ExtensionContext, tablesFor: ItemTablesFor): void {
-  context.subscriptions.push(
-    vscode.commands.registerTextEditorCommand(COMMAND, editor => { void convert(editor, tablesFor) })
-  )
+export function registerItemCell (context: vscode.ExtensionContext, tableFor: KindTableFor): void {
+  for (const conversion of CONVERSIONS) {
+    context.subscriptions.push(
+      vscode.commands.registerTextEditorCommand(conversion.command, editor => { void convert(editor, conversion, tableFor) })
+    )
+  }
 }
