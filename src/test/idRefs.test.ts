@@ -92,6 +92,15 @@ describe('constantes en argument', () => {
     assert.equal(refAt(text, blank, regions, text.indexOf('Potion'))?.constant, 'Red_Potion')
   })
 
+  it('reconnaît l\'argument de mesitemcell et de mesmoblink dans un dialogue', () => {
+    const text = '\tmes "Apporte " + mesitemcell(BurningSkin) + " des " + mesmoblink(MOB_FULBUK) + ".";\n' +
+      '\tmes mesitemlink(501, false) + mobtag(1002);'
+    const { blank, regions } = parts(text)
+    assert.deepEqual(allRefs(text, blank, regions).map(ref => `${ref.kind}:${ref.constant ?? ref.id ?? ''}`),
+      ['item:BurningSkin', 'mob:MOB_FULBUK', 'item:501', 'mob:1002'])
+    assert.equal(at(text, 'FULBUK')?.kind, 'mob')
+  })
+
   it('reconnaît une constante qui commence par un chiffre, pas un nombre', () => {
     const text = '\tgetitem 3D_Glasses,1;\n\tgetitem 501,1;'
     const { blank, regions } = parts(text)

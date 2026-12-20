@@ -174,7 +174,11 @@ const ID_ARGUMENTS = new Map<string, IdArgument & { arg: number | number[] | 'an
     'storagecountitem', 'guildstoragecountitem', 'checkweight', 'getitemname', 'getiteminfo',
     'getnameditem', 'makeitem', 'makeitem2', 'consumeitem', 'setiteminfo'
   ].map(name => [name, { kind: 'item' as IdKind, arg: 0, byName: true }] as const),
-  ['itemlink', { kind: 'item', arg: 0, byName: false }],
+  // Les liens cliquables d'un dialogue ; `mesitemcell` et `mesmoblink` sont
+  // les fonctions de moon/func.npc qui les choisissent.
+  ...['itemlink', 'itemtag', 'mesitemicon', 'mesitemlink', 'mesitemcell']
+    .map(name => [name, { kind: 'item' as IdKind, arg: 0, byName: false }] as const),
+  ...['mobtag', 'mesmoblink'].map(name => [name, { kind: 'mob' as IdKind, arg: 0, byName: false }] as const),
   ['isequipped', { kind: 'item', arg: 'any', byName: false }],
   ['isequippedcnt', { kind: 'item', arg: 'any', byName: false }],
   ['monster', { kind: 'mob', arg: 4, byName: true }],
