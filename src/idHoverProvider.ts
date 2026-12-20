@@ -2,7 +2,8 @@
 
 // LES IDENTIFIANTS D'OBJETS ET DE MONSTRES DANS L'ÉDITEUR : survol, aller à la
 // définition, complétion par le nom, et signalement de ceux que le serveur ne
-// connaît pas.
+// connaît pas. Dans les scripts, et dans les tables YAML de `db/` (voir
+// yamlRefs.ts).
 //
 // Les tables sont celles que charge le serveur ouvert, comme il les charge
 // (`loadDbTable`) : `db/item_db.yml` et `db/mob_db.yml`, leurs imports en
@@ -18,10 +19,25 @@ import {
 } from './scriptConstants'
 import { blankRegions } from './scriptChecks'
 import { readText, serverRoot } from './serverFiles'
+import { yamlRefAt, yamlRefs, yamlSlotAt } from './yamlRefs'
 
 const TABLES: Record<IdKind, string> = { item: 'db/item_db.yml', mob: 'db/mob_db.yml', quest: 'db/quest_db.yml' }
 const RENEWAL_HEADER = 'src/config/renewal.hpp'
 const UPDATE_DELAY_MS = 500
+
+// Les tables du serveur, sous `db/` : `quest_db.yml`, `mob_db.yml` et leurs imports.
+const DB_YAML: vscode.DocumentFilter = { language: 'yaml', pattern: '**/db/**/*.yml' }
+const SCRIPTS_AND_DB: vscode.DocumentSelector = [{ language: 'rathena' }, DB_YAML]
+
+// ⚠ LES INCONNUS NE SE SIGNALENT QUE DANS `db/import/`, celles du serveur :
+// les tables d'origine de rAthena (`db/re/`, `db/pre-re/`) citent des
+// milliers d'objets que `db/item_db.yml` ne charge pas, et le panneau des
+// problèmes en serait noyé. Le survol, lui, les dit absents partout.
+const DB_YAML_CHECKED: vscode.DocumentFilter = { language: 'yaml', pattern: '**/db/import/**/*.yml' }
+
+function isDbYaml (doc: vscode.TextDocument): boolean {
+  return vscode.languages.match(DB_YAML, doc) > 0
+}
 
 const HARDCODED_CONSTANTS = 'src/map/script_constants.hpp'
 const CONSTANT_TABLE = 'db/const.yml'
@@ -135,19 +151,29 @@ export function registerIdHover (context: vscode.ExtensionContext): KindTableFor
     const text = doc.getText()
     return { text, blank: blankRegions(text, analysis.regions), regions: analysis.regions }
   }
+  // Toutes les désignations du document, script ou table.
+  const allRefsOf = (doc: vscode.TextDocument): IdRef[] => {
+    if (isDbYaml(doc)) return yamlRefs(doc.getText())
+    const { text, blank, regions } = refsOf(doc)
+    return allRefs(text, blank, regions)
+  }
+  const refAtOf = (doc: vscode.TextDocument, position: vscode.Position): IdRef | undefined => {
+    if (isDbYaml(doc)) return yamlRefAt(doc.getText(), doc.offsetAt(position))
+    const { text, blank, regions } = refsOf(doc)
+    return refAt(text, blank, regions, doc.offsetAt(position))
+  }
 
   // ── LES INCONNUS ──────────────────────────────────────────────────────────
   const check = async (doc: vscode.TextDocument): Promise<void> => {
-    if (!isRathena(doc) || !vscode.workspace.getConfiguration('rathena').get<boolean>('checkScripts', true)) {
+    if (!(isRathena(doc) || vscode.languages.match(DB_YAML_CHECKED, doc) > 0) || !vscode.workspace.getConfiguration('rathena').get<boolean>('checkScripts', true)) {
       diagnostics.delete(doc.uri)
       return
     }
     const tables = await tablesFor(doc)
     if (tables === undefined) return
     const version = doc.version
-    const { text, blank, regions } = refsOf(doc)
     const found: vscode.Diagnostic[] = []
-    for (const ref of allRefs(text, blank, regions)) {
+    for (const ref of allRefsOf(doc)) {
       if (entryOf(tables, ref) !== undefined || !isReportable(ref)) continue
       const range = new vscode.Range(doc.positionAt(ref.start), doc.positionAt(ref.end))
       const diagnostic = new vscode.Diagnostic(range,
@@ -185,10 +211,9 @@ export function registerIdHover (context: vscode.ExtensionContext): KindTableFor
     { dispose: () => { pending.forEach(timer => { clearTimeout(timer) }) } },
 
     // ── LE SURVOL ───────────────────────────────────────────────────────────
-    vscode.languages.registerHoverProvider({ language: 'rathena' }, {
+    vscode.languages.registerHoverProvider(SCRIPTS_AND_DB, {
       async provideHover (doc, position) {
-        const { text, blank, regions } = refsOf(doc)
-        const ref = refAt(text, blank, regions, doc.offsetAt(position))
+        const ref = refAtOf(doc, position)
         if (ref === undefined) return undefined
         const tables = await tablesFor(doc)
         if (tables === undefined) return undefined
@@ -211,10 +236,9 @@ export function registerIdHover (context: vscode.ExtensionContext): KindTableFor
     }),
 
     // ── ALLER À LA DÉFINITION : l'entrée du dernier fichier qui l'a écrite ──
-    vscode.languages.registerDefinitionProvider({ language: 'rathena' }, {
+    vscode.languages.registerDefinitionProvider(SCRIPTS_AND_DB, {
       async provideDefinition (doc, position) {
-        const { text, blank, regions } = refsOf(doc)
-        const ref = refAt(text, blank, regions, doc.offsetAt(position))
+        const ref = refAtOf(doc, position)
         if (ref === undefined) return undefined
         const tables = await tablesFor(doc)
         const source = tables !== undefined ? entryOf(tables, ref)?.source : undefined
@@ -250,7 +274,30 @@ export function registerIdHover (context: vscode.ExtensionContext): KindTableFor
         }
         return new vscode.CompletionList(items, false)
       }
-    }, '"')
+    }, '"'),
+
+    // Dans une table, la valeur est toujours le nom Aegis, sans guillemets.
+    vscode.languages.registerCompletionItemProvider(DB_YAML, {
+      async provideCompletionItems (doc, position) {
+        const slot = yamlSlotAt(doc.getText(), doc.offsetAt(position))
+        if (slot === undefined) return undefined
+        const tables = await tablesFor(doc)
+        if (tables === undefined) return undefined
+        const range = new vscode.Range(doc.positionAt(slot.start), doc.positionAt(slot.end))
+        const items: vscode.CompletionItem[] = []
+        for (const entry of tables[slot.kind].byId.values()) {
+          if (entry.aegis === '') continue
+          const name = entry.name !== '' ? entry.name : entry.aegis
+          const item = new vscode.CompletionItem({ label: name, description: `${entry.id} · ${entry.aegis}` },
+            slot.kind === 'item' ? vscode.CompletionItemKind.Value : vscode.CompletionItemKind.Struct)
+          item.insertText = entry.aegis
+          item.filterText = `${name} ${entry.aegis} ${entry.id}`
+          item.range = range
+          items.push(item)
+        }
+        return new vscode.CompletionList(items, false)
+      }
+    }, ' ')
   )
   vscode.workspace.textDocuments.forEach(checkLater)
 

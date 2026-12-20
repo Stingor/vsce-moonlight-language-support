@@ -89,6 +89,8 @@ Sur chacune :
 
 Une constante d'objet inconnue n'est pas signalée — ce peut être une variable de personnage, qui s'écrit sans préfixe ; un `MOB_…` inconnu l'est.
 
+**Dans les tables YAML de `db/`** (`quest_db.yml`, `mob_db.yml`, `item_group_db.yml`, `pet_db.yml`…), la valeur des clés qui désignent un objet — `Item`, `Material`, `BaseItem`, `ResultItem`, `Enchant`, `TameItem`, `EggItem`, `EquipItem`, `FoodItem`, `Food`, `Source`, `Book`, `RequiredItem`, `RequiredItemBox` — ou un monstre — `Mob`, `Monster`, `Default` — a le même survol et le même F12. Après `Item: ` ou `Mob: `, la complétion propose par le nom et insère le nom Aegis. Un nom absent des tables n'est signalé que sous `db/import/` : les tables d'origine de rAthena citent des milliers d'objets que `db/item_db.yml` ne charge pas.
+
 Les tables sont lues comme le serveur les charge : `db/item_db.yml` et `db/mob_db.yml`, puis chaque import du `Footer` chargé en entier, ses propres imports compris, avant le suivant ; un import dont le `Mode` n'est pas celui que compile `src/config/renewal.hpp` est sauté, comme un `Generator` ; `Header: Clear` vide la table ; une entrée déjà lue n'est complétée que des champs que l'import réécrit.
 
 ## Depuis le jeu
