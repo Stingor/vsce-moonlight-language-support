@@ -1,7 +1,7 @@
 'use strict'
 
 import * as vscode from 'vscode'
-import { registerDocumentCache } from './documentCache'
+import { analyze, registerDocumentCache } from './documentCache'
 import { registerColorDecorations } from './colorDecorations'
 import { registerDiagnostics } from './diagnostics'
 import { registerEncodingGuard } from './encoding'
@@ -25,6 +25,20 @@ function wrapWithColorCodes (editor: vscode.TextEditor): void {
   })
 }
 
+// Les codes couleur des chaînes de la sélection ; sans sélection, ceux de la
+// ligne du curseur.
+function removeColorCodes (editor: vscode.TextEditor): void {
+  const doc = editor.document
+  const ranges = editor.selections.map(selection =>
+    selection.isEmpty ? doc.lineAt(selection.active.line).range : selection)
+  const codes = analyze(doc).colors.codes.filter(code => ranges.some(range =>
+    doc.offsetAt(range.start) <= code.start && code.end <= doc.offsetAt(range.end)))
+  if (codes.length === 0) return
+  editor.edit(editBuilder => {
+    for (const code of codes) editBuilder.delete(new vscode.Range(doc.positionAt(code.start), doc.positionAt(code.end)))
+  })
+}
+
 export function activate (context: vscode.ExtensionContext): void {
   registerDocumentCache(context)
   registerEncodingGuard(context)
@@ -36,7 +50,8 @@ export function activate (context: vscode.ExtensionContext): void {
   registerAssist(context, index)
   registerSpokenLineHandler(context)
   context.subscriptions.push(
-    vscode.commands.registerTextEditorCommand('rathena.wrapWithColorCodes', wrapWithColorCodes)
+    vscode.commands.registerTextEditorCommand('rathena.wrapWithColorCodes', wrapWithColorCodes),
+    vscode.commands.registerTextEditorCommand('rathena.removeColorCodes', removeColorCodes)
   )
 }
 

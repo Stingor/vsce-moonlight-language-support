@@ -8,7 +8,8 @@ import { analyze } from './documentCache'
 import { type DbEntry } from './idHover'
 import { type KindTable, type KindTableFor, type NamedKind } from './idHoverProvider'
 import { allRefs } from './idRefs'
-import { regionAt } from './lexer'
+import { colorWrapped, stripColorCodes } from './colorCodes'
+import { contentOf, regionAt } from './lexer'
 import { blankRegions } from './scriptChecks'
 import { type ItemCandidate, confidentChoice, rankCandidates, replacementFor } from './itemCell'
 
@@ -98,7 +99,7 @@ async function convert (editor: vscode.TextEditor, conversion: Conversion, table
     vscode.window.showWarningMessage('Tables introuvables : ouvrir le script depuis le dépôt du serveur (db/item_db.yml, db/mob_db.yml).')
     return
   }
-  const selected = doc.getText(selection).trim()
+  const selected = stripColorCodes(doc.getText(selection)).trim()
   const ranked = rankCandidates(selected, scriptCandidates(doc, table, start))
   // Pas d'entrée sûre dans le script : un nom exact dans toute la table suffit,
   // s'il est seul à le porter. Sinon, le joueur choisit.
@@ -109,7 +110,8 @@ async function convert (editor: vscode.TextEditor, conversion: Conversion, table
 
   // La constante se lit d'elle-même ; un nom qui n'en a pas passe par son numéro.
   const call = `${conversion.call}(${table.constantOf(entry) ?? entry.id})`
-  const replacement = replacementFor(string, start, end, call)
+  const wrapped = colorWrapped(doc.getText(), contentOf(string), start, end)
+  const replacement = replacementFor(string, wrapped.start, wrapped.end, call)
   if (replacement === undefined) {
     vscode.window.showWarningMessage(outsideText(conversion.noun))
     return

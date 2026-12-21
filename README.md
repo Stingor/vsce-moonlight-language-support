@@ -123,6 +123,8 @@ La fenêtre qui reçoit l'adresse doit voir le fichier : pour la prod, celle con
   - L'objet se cherche d'abord parmi ceux que le script désigne (`countitem`, `delitem`, `getitem`…), le plus proche l'emportant ; le nom se compare sans casse ni accents, et un pluriel (« Jellopies », « Red Potions ») suffit.
   - Sinon, un nom exact porté par un seul objet de toute la table.
   - Sinon, une liste à choisir : les objets du script d'abord, puis toute la table, filtrée par le texte sélectionné.
+  - Les codes couleur qui n'entourent que le nom tombent avec lui : un lien a son propre style. `"20 ^0000FFFire Sandmen^000000"` devient `"20 " + mesmoblink(MOB_X)`.
+- **Retirer les balises couleur** (clic droit) : les codes `^RRGGBB` des chaînes de la sélection, ou de la ligne du curseur sans sélection.
   - L'appel prend la constante de l'objet (`Jellopy`), ou son numéro s'il n'en a pas. Au ras d'un guillemet, la moitié vide de la chaîne disparaît.
 
 ## Grammaire

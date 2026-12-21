@@ -1,8 +1,39 @@
 'use strict'
 
 import * as assert from 'assert'
-import { analyzeColors } from '../colorCodes'
-import { scanRegions } from '../lexer'
+import { analyzeColors, colorWrapped } from '../colorCodes'
+import { contentOf, scanRegions } from '../lexer'
+
+describe('colorWrapped', () => {
+  // Le texte une fois la sélection élargie retirée, marquée par « @ ».
+  const unwrap = (text: string, selected: string): string => {
+    const start = text.indexOf(selected)
+    const string = scanRegions(text).strings.find(s => start >= s.start && start < s.end)
+    if (string === undefined) throw new Error('hors chaîne')
+    const wrapped = colorWrapped(text, contentOf(string), start, start + selected.length)
+    return text.slice(0, wrapped.start) + '@' + text.slice(wrapped.end)
+  }
+
+  it('prend les deux codes qui n\'entourent que le nom', () => {
+    assert.equal(unwrap('mes "20 ^0000FFFire Sandmen^000000";', 'Fire Sandmen'), 'mes "20 @";')
+    assert.equal(unwrap('mes "20 ^0000FFFire Sandmen^000000 ici";', 'Fire Sandmen'), 'mes "20 @ ici";')
+  })
+
+  it('prend le code d\'ouverture quand la couleur s\'arrête à la fin de la chaîne ou à un autre code', () => {
+    assert.equal(unwrap('mes "20 ^0000FFFire Sandmen";', 'Fire Sandmen'), 'mes "20 @";')
+    assert.equal(unwrap('mes "^0000FFFire^FF0000 ici";', 'Fire'), 'mes "@^FF0000 ici";')
+  })
+
+  it('laisse un code qui colore aussi le texte voisin', () => {
+    assert.equal(unwrap('mes "^0000FF20 Fire Sandmen^000000";', 'Fire Sandmen'), 'mes "^0000FF20 @^000000";')
+    assert.equal(unwrap('mes "^0000FFFire Sandmen ici";', 'Fire Sandmen'), 'mes "^0000FF@ ici";')
+  })
+
+  it('compte les codes déjà sélectionnés', () => {
+    assert.equal(unwrap('mes "20 ^0000FFFire^000000 ici";', '^0000FFFire'), 'mes "20 @ ici";')
+    assert.equal(unwrap('mes "20 ^0000FFFire^000000 ici";', 'Fire^000000'), 'mes "20 @ ici";')
+  })
+})
 
 function analyze (text: string): ReturnType<typeof analyzeColors> {
   return analyzeColors(text, scanRegions(text).strings)

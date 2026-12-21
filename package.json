@@ -30,7 +30,7 @@
     "bugs": {
         "url": "https://github.com/Stingor/vsce-moonlight-language-support/issues"
     },
-    "version": "1.11.0",
+    "version": "1.12.0",
     "engines": {
         "vscode": "^1.120.0"
     },
@@ -77,6 +77,11 @@
                 "title": "Entourer d'un code couleur"
             },
             {
+                "command": "rathena.removeColorCodes",
+                "title": "Retirer les balises couleur",
+                "category": "Moonlight"
+            },
+            {
                 "command": "rathena.convertToMesitemcell",
                 "title": "Convertir en mesitemcell",
                 "category": "Moonlight"
@@ -103,6 +108,11 @@
                 {
                     "when": "editorHasSelection && editorLangId == rathena",
                     "command": "rathena.wrapWithColorCodes",
+                    "group": "1_modification"
+                },
+                {
+                    "when": "editorLangId == rathena",
+                    "command": "rathena.removeColorCodes",
                     "group": "1_modification"
                 },
                 {

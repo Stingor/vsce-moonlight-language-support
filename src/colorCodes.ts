@@ -35,6 +35,43 @@ const VALID_CODE = /\^([0-9a-fA-F]{6})/g
 // un code abîmé mais autre chose : « ^empty », une expression « ^aeiouy ».
 const TRUNCATED_CODE = /\^[0-9a-fA-F]{4,5}(?![0-9A-Za-z])/g
 
+const ONE_CODE = /^\^([0-9a-fA-F]{6})$/
+
+// La teinte du code qui commence à `at`, en minuscules ; undefined s'il n'y en a pas.
+export function codeAt (text: string, at: number): string | undefined {
+  return ONE_CODE.exec(text.slice(at, at + CODE_LENGTH))?.[1].toLowerCase()
+}
+
+export function stripColorCodes (text: string): string {
+  return text.replace(VALID_CODE, '')
+}
+
+// LA SÉLECTION `[start, end)` ÉLARGIE AUX CODES QUI NE COLORENT QU'ELLE.
+//
+// Dans `"20 ^0000FFFire Sandmen^000000 ici"`, le nom sélectionné devient
+// `^0000FFFire Sandmen^000000` : un lien a son propre style, et ses deux codes
+// n'ont plus rien à colorer. Le code d'ouverture ne part que si la couleur
+// s'arrête au nom (un code le suit, ou la fin de la chaîne) ; un code qui
+// colore aussi ce qui précède ou ce qui suit reste en place. Le code qui suit
+// ne part que s'il rend la couleur par défaut.
+//
+// Les codes déjà compris au bord de la sélection comptent comme s'ils étaient
+// dehors. `content` est l'intérieur de la chaîne, guillemets exclus.
+export function colorWrapped (text: string, content: Region, start: number, end: number): Region {
+  let nameStart = start
+  let nameEnd = end
+  while (nameEnd - nameStart > CODE_LENGTH && codeAt(text, nameStart) !== undefined) nameStart += CODE_LENGTH
+  while (nameEnd - nameStart > CODE_LENGTH && codeAt(text, nameEnd - CODE_LENGTH) !== undefined) nameEnd -= CODE_LENGTH
+
+  const openingAt = nameStart - CODE_LENGTH
+  const opening = openingAt >= content.start ? codeAt(text, openingAt) : undefined
+  if (opening === undefined || opening === RESET_HEX) return { start, end }
+  const closing = nameEnd + CODE_LENGTH <= content.end ? codeAt(text, nameEnd) : undefined
+  if (closing === undefined && nameEnd !== content.end) return { start, end }
+  const closingEnd = closing === RESET_HEX ? nameEnd + CODE_LENGTH : nameEnd
+  return { start: Math.min(start, openingAt), end: Math.max(end, closingEnd) }
+}
+
 export function analyzeColors (text: string, strings: StringRegion[]): ColorAnalysis {
   const codes: ColorCode[] = []
   const spans: ColorSpan[] = []
