@@ -2,7 +2,7 @@
 
 import * as assert from 'assert'
 import { type DbEntry } from '../idHover'
-import { NameMatch, confidentChoice, nameMatch, rankCandidates, replacementFor } from '../itemCell'
+import { NameMatch, chooseCandidate, confidentChoice, nameMatch, rankCandidates, replacementFor } from '../itemCell'
 import { scanRegions } from '../lexer'
 
 const item = (id: number, aegis: string, name: string): DbEntry => ({ id, aegis, name })
@@ -28,6 +28,29 @@ describe('nameMatch', () => {
     assert.equal(nameMatch('Potion', 'Red Potion'), NameMatch.Contained)
     assert.equal(nameMatch('Ore', 'Oridecon Ore'), NameMatch.None)
     assert.equal(nameMatch('Pot', 'Red Potion'), NameMatch.None)
+  })
+})
+
+describe('chooseCandidate', () => {
+  const SANDMAN = item(3069, 'FIRE_SAND_MAN', 'Fire Sandman')
+  const FRILLDORA = item(3070, 'FIRE_FRILLDORA', 'Fire Frilldora')
+  const BURNING_SKIN = item(6689, 'BurningSkin', 'Burning Bug Skin')
+  const table = (selected: string, entries: DbEntry[]): ReturnType<typeof rankCandidates> =>
+    rankCandidates(selected, entries.map(entry => ({ entry, distance: 0 })))
+
+  it('préfère le nom exact de la table à un mot commun du script', () => {
+    const inScript = rankCandidates('Fire Frilldoras', [{ entry: SANDMAN, distance: 40 }])
+    assert.equal(chooseCandidate(inScript, table('Fire Frilldoras', [SANDMAN, FRILLDORA]))?.entry, FRILLDORA)
+  })
+
+  it('garde le mot commun du script quand la table n\'a rien d\'exact', () => {
+    const inScript = rankCandidates('Burning Insect Shells', [{ entry: BURNING_SKIN, distance: 28 }])
+    assert.equal(chooseCandidate(inScript, table('Burning Insect Shells', [BURNING_SKIN]))?.entry, BURNING_SKIN)
+  })
+
+  it('garde le nom exact du script', () => {
+    const inScript = rankCandidates('Fire Sandmen', [{ entry: SANDMAN, distance: 40 }])
+    assert.equal(chooseCandidate(inScript, table('Fire Sandmen', [SANDMAN, FRILLDORA]))?.entry, SANDMAN)
   })
 })
 

@@ -134,6 +134,19 @@ export function confidentChoice (ranked: RankedCandidate[], fromScript = false):
   return first
 }
 
+// LE CHOIX ENTRE LE SCRIPT ET TOUTE LA TABLE.
+//
+// Le nom exact (ou au pluriel) du script d'abord, puis celui de la table, puis
+// seulement un mot commun dans le script. Le dialogue peut parler d'un monstre
+// que le script ne désigne pas, la chasse étant dans quest_db : « Fire
+// Frilldoras » à côté d'un `monster` « Fire Sandman » n'est pas ce dernier
+// pour un mot partagé, quand la table porte un « Fire Frilldora ».
+export function chooseCandidate (inScript: RankedCandidate[], inTable: RankedCandidate[]): RankedCandidate | undefined {
+  const fromScript = confidentChoice(inScript, true)
+  if (fromScript !== undefined && fromScript.match >= NameMatch.Plural) return fromScript
+  return confidentChoice(inTable) ?? fromScript
+}
+
 export interface Replacement {
   start: number
   end: number

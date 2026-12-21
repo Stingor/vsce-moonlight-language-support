@@ -11,7 +11,7 @@ import { allRefs } from './idRefs'
 import { colorWrapped, stripColorCodes } from './colorCodes'
 import { contentOf, regionAt } from './lexer'
 import { blankRegions } from './scriptChecks'
-import { type ItemCandidate, confidentChoice, rankCandidates, replacementFor } from './itemCell'
+import { type ItemCandidate, chooseCandidate, rankCandidates, replacementFor } from './itemCell'
 
 interface Conversion {
   command: string
@@ -101,10 +101,8 @@ async function convert (editor: vscode.TextEditor, conversion: Conversion, table
   }
   const selected = stripColorCodes(doc.getText(selection)).trim()
   const ranked = rankCandidates(selected, scriptCandidates(doc, table, start))
-  // Pas d'entrée sûre dans le script : un nom exact dans toute la table suffit,
-  // s'il est seul à le porter. Sinon, le joueur choisit.
-  const entry = confidentChoice(ranked, true)?.entry ??
-    confidentChoice(rankCandidates(selected, table.all.map(e => ({ entry: e, distance: 0 }))))?.entry ??
+  // Sans entrée sûre, le joueur choisit.
+  const entry = chooseCandidate(ranked, rankCandidates(selected, table.all.map(e => ({ entry: e, distance: 0 }))))?.entry ??
     await pickEntry(selected, conversion.noun, ranked.map(candidate => candidate.entry), table)
   if (entry === undefined) return
 
