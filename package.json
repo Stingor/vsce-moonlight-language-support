@@ -30,7 +30,7 @@
     "bugs": {
         "url": "https://github.com/Stingor/vsce-moonlight-language-support/issues"
     },
-    "version": "1.12.1",
+    "version": "1.13.0",
     "engines": {
         "vscode": "^1.120.0"
     },
@@ -98,6 +98,12 @@
                 "icon": "$(refresh)"
             },
             {
+                "command": "rathena.reloadDbFile",
+                "title": "Recharger cette table sur le serveur",
+                "category": "Moonlight",
+                "icon": "$(refresh)"
+            },
+            {
                 "command": "rathena.forgetReloadSecret",
                 "title": "Oublier le secret du canal d'administration",
                 "category": "Moonlight"
@@ -129,12 +135,22 @@
                     "when": "editorLangId == rathena",
                     "command": "rathena.reloadNpcFile",
                     "group": "navigation"
+                },
+                {
+                    "when": "editorLangId == yaml && resourcePath =~ /[\\\\/]db[\\\\/].*\\.yml$/",
+                    "command": "rathena.reloadDbFile",
+                    "group": "navigation"
                 }
             ],
             "editor/title": [
                 {
                     "when": "editorLangId == rathena",
                     "command": "rathena.reloadNpcFile",
+                    "group": "navigation"
+                },
+                {
+                    "when": "editorLangId == yaml && resourcePath =~ /[\\\\/]db[\\\\/].*\\.yml$/",
+                    "command": "rathena.reloadDbFile",
                     "group": "navigation"
                 }
             ]
@@ -144,6 +160,11 @@
                 "command": "rathena.reloadNpcFile",
                 "key": "ctrl+alt+r",
                 "when": "editorTextFocus && editorLangId == rathena"
+            },
+            {
+                "command": "rathena.reloadDbFile",
+                "key": "ctrl+alt+r",
+                "when": "editorTextFocus && editorLangId == yaml && resourcePath =~ /[\\\\/]db[\\\\/].*\\.yml$/"
             }
         ],
         "grammars": [
@@ -200,7 +221,10 @@
                 },
                 "rathena.completeIdsAs": {
                     "type": "string",
-                    "enum": ["constant", "id"],
+                    "enum": [
+                        "constant",
+                        "id"
+                    ],
                     "enumDescriptions": [
                         "La constante de script : getitem Red_Potion,1 ; monster …,MOB_PORING,1. Sans constante sûre (nom hors lettres, chiffres et _, ou déjà pris), le nom en chaîne si la commande l'accepte, sinon le numéro.",
                         "Le numéro : getitem 501,1"
@@ -255,5 +279,8 @@
         "typescript": "^5.0.4",
         "vscode-oniguruma": "^2.0.1",
         "vscode-textmate": "^9.3.2"
+    },
+    "dependencies": {
+        "js-yaml": "^4.1.0"
     }
 }

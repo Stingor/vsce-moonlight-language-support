@@ -49,6 +49,15 @@ Les scripts sont en Windows-1252, avec des îlots CP949 (noms de fichiers de la 
 - Un secret enregistré en MD5 (`admin_secret_md5: yes`) ne sert pas à se présenter : le vrai est demandé au premier rechargement, par une saisie masquée, puis gardé dans le coffre de secrets de VSCode — jamais dans un fichier. Refusé par le serveur, il est oublié et redemandé ; **Oublier le secret du canal d'administration** l'efface.
 - Seuls les scripts de `moon/` se rechargent : ce sont les seuls que le serveur charge.
 
+Dans une table YAML de `db/`, la même touche, le même bouton : **Recharger cette table sur le serveur**. Le `Header: Type` désigne la commande : `QUEST_DB` → `@reloadquestdb`, `ITEM_DB` et les tables d'objets → `@reloaditemdb`, `MOB_DB` → `@reloadmobdb`, ainsi que `skilldb`, `statusdb`, `pcdb`, `instancedb`, `achievementdb`. La commande relit toutes les tables de son genre, pas le seul fichier ouvert.
+
+⚠ Le serveur **vide la table avant de la relire** : un fichier qu'il ne sait pas lire la laisse vide en jeu. D'où les gardes, avant tout enregistrement :
+
+- un YAML illisible, une table sans `Header: Type`, un `Body` qui n'est pas une liste : refusé, le problème posé sur sa ligne ;
+- une clé restée sans valeur (`Item:` en cours de frappe), un objet ou un monstre inconnu des tables, écrits depuis l'ouverture du fichier : une confirmation les nomme. Ceux qu'avait déjà la table d'origine ne comptent pas.
+
+Les entrées que le serveur refuse au rechargement (« Occurred in file … on line N ») se posent sur leurs lignes ; celles des autres fichiers relus avec lui sont comptées, et détaillées dans la sortie « Moonlight — serveur ».
+
 | Réglage | Effet |
 |---|---|
 | `rathena.reload.onSave` | Recharger à chaque enregistrement |
@@ -106,7 +115,7 @@ La fenêtre qui reçoit l'adresse doit voir le fichier : pour la prod, celle con
 
 - **L'adresse `vscode://…/mes` peut venir de n'importe où**, une page web comprise. Elle n'ouvre qu'un fichier des dossiers ouverts dans la fenêtre, sans `..`, et ne fait que le montrer : ni écriture, ni commande, ni réseau, ni renvoi vers une autre adresse.
 - **Le rechargement est refusé dans un espace de travail non fiable.** `rathena.reload.host` et `rathena.reload.secret` sont des réglages de la machine : un dossier ouvert ne peut pas les poser, donc ni détourner le secret vers un autre hôte, ni le remplacer.
-- **Le canal d'administration est la vraie porte** : il exécute toute commande @ au niveau 99. L'extension n'y envoie que `@reloadnpcfile` sur le chemin du fichier ouvert, refusé s'il porte un caractère de contrôle. Le canal lui-même se garde côté serveur : `admin_secret` changé, `admin_allow` restreint, port fermé au pare-feu.
+- **Le canal d'administration est la vraie porte** : il exécute toute commande @ au niveau 99. L'extension n'y envoie que `@reloadnpcfile` sur le chemin du fichier ouvert, refusé s'il porte un caractère de contrôle, et les `@reload…db` d'une liste fixe. Le canal lui-même se garde côté serveur : `admin_secret` changé, `admin_allow` restreint, port fermé au pare-feu.
 - Les noms des tables s'affichent en texte échappé : un nom écrit comme un lien ou une image ne charge rien.
 
 ## Écrire
