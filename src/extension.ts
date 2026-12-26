@@ -9,6 +9,7 @@ import { registerNavigation } from './navigation'
 import { registerReloadCommand } from './reloadCommand'
 import { registerIdHover } from './idHoverProvider'
 import { registerItemCell } from './itemCellCommand'
+import { registerQuestInfo } from './questInfoCommand'
 import { registerAssist } from './assist'
 import { registerSpokenLineHandler } from './uriHandler'
 
@@ -48,6 +49,7 @@ export function activate (context: vscode.ExtensionContext): void {
   const tableFor = registerIdHover(context)
   registerReloadCommand(context, tableFor)
   registerItemCell(context, tableFor)
+  registerQuestInfo(context, tableFor)
   registerAssist(context, index)
   registerSpokenLineHandler(context)
   context.subscriptions.push(

@@ -136,6 +136,18 @@ La fenêtre qui reçoit l'adresse doit voir le fichier : pour la prod, celle con
 - **Retirer les balises couleur** (clic droit) : les codes `^RRGGBB` des chaînes de la sélection, ou de la ligne du curseur sans sélection.
   - L'appel prend la constante de l'objet (`Jellopy`), ou son numéro s'il n'en a pas. Au ras d'un guillemet, la moitié vide de la chaîne disparaît.
 
+## Bulles de quête
+
+- **Lire** : au-dessus de chaque `questinfo`, une ligne dit en clair son icône, sa marque et sa condition, avec le titre des quêtes et le nom des objets. `rathena.questInfoLens` la coupe. Dans la condition, quêtes et objets se survolent, se complètent et se vérifient comme dans le reste du script.
+- **Poser** : clic droit dans un PNJ, **Bulle de quête…**. La situation (à proposer, quotidienne disponible, en cours, objectifs remplis, objets à rendre, terminée, niveau, condition libre), la quête — celles que le PNJ cite d'abord —, d'autres conditions au besoin, l'icône et la marque. La ligne s'écrit dans l'`OnInit:` ou l'`OnInstanceInit:` du PNJ ; sans l'un ni l'autre, un `OnInit:` est créé avant l'accolade fermante.
+- **Modifier** : la même commande sur un `questinfo`, ou un clic sur sa ligne en clair : ajouter ou réécrire la condition, changer l'icône ou la marque.
+- **Vérifier** :
+  - une condition illisible ;
+  - une bulle jamais affichée : états contraires d'une quête, ou condition toujours couverte par une bulle précédente — le serveur s'arrête à la première vraie ;
+  - un délai oublié : une quête à délai reste au journal une fois son délai écoulé, et `isbegin_quest(N) == 0` reste faux. Signalé quand le PNJ lit ce délai et qu'aucune de ses bulles ne le fait.
+
+Une condition calculée (`.@x$ + "…"`) n'est ni traduite ni vérifiée.
+
 ## Grammaire
 
 `syntaxes/rathena.json` est généré depuis `scripts/grammar-skeleton.json` et les sources du serveur : les commandes déclarées par `BUILDIN_DEF` dans `script.cpp` et `src/custom/script_def.inc`, les paramètres et constantes de `script_constants.hpp`, et les cartes de `db/map_index.txt`. Après un ajout côté serveur :

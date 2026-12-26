@@ -30,7 +30,7 @@
     "bugs": {
         "url": "https://github.com/Stingor/vsce-moonlight-language-support/issues"
     },
-    "version": "1.13.0",
+    "version": "1.14.0",
     "engines": {
         "vscode": "^1.120.0"
     },
@@ -92,6 +92,11 @@
                 "category": "Moonlight"
             },
             {
+                "command": "rathena.questInfo",
+                "title": "Bulle de quête…",
+                "category": "Moonlight"
+            },
+            {
                 "command": "rathena.reloadNpcFile",
                 "title": "Recharger ce script sur le serveur",
                 "category": "Moonlight",
@@ -129,6 +134,11 @@
                 {
                     "when": "editorHasSelection && editorLangId == rathena",
                     "command": "rathena.convertToMesmoblink",
+                    "group": "1_modification"
+                },
+                {
+                    "when": "editorLangId == rathena",
+                    "command": "rathena.questInfo",
                     "group": "1_modification"
                 },
                 {
@@ -232,6 +242,12 @@
                     "default": "constant",
                     "description": "Ce que la complétion d'un objet ou d'un monstre insère. Entre guillemets, c'est toujours le nom Aegis.",
                     "order": 6
+                },
+                "rathena.questInfoLens": {
+                    "type": "boolean",
+                    "default": true,
+                    "description": "Afficher au-dessus de chaque questinfo ce que sa condition dit, en clair.",
+                    "order": 7
                 },
                 "rathena.reload.onSave": {
                     "type": "boolean",

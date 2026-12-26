@@ -17,7 +17,7 @@ import { type IdRef, allRefs, idSlotAt, refAt } from './idRefs'
 import {
   type IdInsertion, constantOf, insertionFor, readConstantTable, readHardcodedConstants, sharedAegisNames
 } from './scriptConstants'
-import { blankRegions } from './scriptChecks'
+import { exposeConditions, questInfosOf } from './questInfo'
 import { readText, serverRoot } from './serverFiles'
 import { yamlRefAt, yamlRefs, yamlSlotAt } from './yamlRefs'
 
@@ -120,7 +120,7 @@ function whatOf (ref: IdRef): string {
   return ref.id !== undefined ? `${noun} ${ref.id}` : `${noun} « ${ref.constant ?? ref.aegis ?? ''} »`
 }
 
-// La table d'un genre (objets, monstres), pour une commande qui en a besoin hors du survol.
+// La table d'un genre (objets, monstres, quêtes), pour une commande qui en a besoin hors du survol.
 export interface KindTable {
   // L'entrée d'une désignation de ce genre, si le serveur la connaît.
   entryOf: (ref: IdRef) => DbEntry | undefined
@@ -131,7 +131,7 @@ export interface KindTable {
 
 export type NamedKind = 'item' | 'mob'
 
-export type KindTableFor = (doc: vscode.TextDocument, kind: NamedKind) => Promise<KindTable | undefined>
+export type KindTableFor = (doc: vscode.TextDocument, kind: IdKind) => Promise<KindTable | undefined>
 
 export function registerIdHover (context: vscode.ExtensionContext): KindTableFor {
   const cache = new Map<string, Promise<Tables>>()
@@ -149,7 +149,8 @@ export function registerIdHover (context: vscode.ExtensionContext): KindTableFor
   const refsOf = (doc: vscode.TextDocument): { text: string, blank: string, regions: ReturnType<typeof analyze>['regions'] } => {
     const analysis = analyze(doc)
     const text = doc.getText()
-    return { text, blank: blankRegions(text, analysis.regions), regions: analysis.regions }
+    // La condition d'un `questinfo` est du code écrit dans une chaîne.
+    return { text, ...exposeConditions(text, analysis.regions, questInfosOf(text, analysis.regions, analysis.script())) }
   }
   // Toutes les désignations du document, script ou table.
   const allRefsOf = (doc: vscode.TextDocument): IdRef[] => {

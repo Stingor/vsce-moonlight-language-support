@@ -22,6 +22,8 @@ export interface DbEntry {
   name: string
   // Les monstres seulement.
   level?: number
+  // Les quêtes seulement : le délai tel qu'écrit, `+23h`.
+  timeLimit?: string
   // Le DERNIER fichier qui l'a écrit : celui dont la valeur l'emporte, donc
   // celui où la corriger.
   source?: DbSource
@@ -36,6 +38,7 @@ export interface DbEntryFields {
   aegis?: string
   name?: string
   level?: number
+  timeLimit?: string
 }
 
 export interface DbImport {
@@ -95,11 +98,12 @@ export function readDbFile (text: string): DbFile {
         continue
       }
       if (current === undefined) continue
-      const key = /^(\s*)(AegisName|Name|Title|Level):\s*(.*)$/.exec(line)
+      const key = /^(\s*)(AegisName|Name|Title|Level|TimeLimit):\s*(.*)$/.exec(line)
       if (key === null || key[1].length !== keyIndent) continue
       const value = key[3].replace(/^"(.*)"$/, '$1')
       if (key[2] === 'AegisName') current.aegis = value
       else if (key[2] === 'Name' || key[2] === 'Title') current.name = value
+      else if (key[2] === 'TimeLimit') current.timeLimit = value
       else current.level = Number(value)
     } else if (section === 'Footer') {
       const path = /^\s*-\s*Path:\s*(\S+)$/.exec(line)
@@ -148,6 +152,7 @@ export async function loadDbTable (first: string, read: ReadFile, renewal: boole
       if (fields.aegis !== undefined) entry.aegis = fields.aegis
       if (fields.name !== undefined) entry.name = fields.name
       if (fields.level !== undefined) entry.level = fields.level
+      if (fields.timeLimit !== undefined) entry.timeLimit = fields.timeLimit
       entry.source = { path: relative, line: fields.line }
       table.set(fields.id, entry)
     }
