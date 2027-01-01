@@ -140,6 +140,7 @@ La fenêtre qui reçoit l'adresse doit voir le fichier : pour la prod, celle con
 
 - **Lire** : au-dessus de chaque `questinfo`, une ligne dit en clair son icône, sa marque et sa condition, avec le titre des quêtes et le nom des objets. `rathena.questInfoLens` la coupe. Dans la condition, quêtes et objets se survolent, se complètent et se vérifient comme dans le reste du script.
 - **Poser** : clic droit dans un PNJ, **Bulle de quête…**. La situation (à proposer, quotidienne disponible, en cours, objectifs remplis, objets à rendre, terminée, niveau, condition libre), la quête — celles que le PNJ cite d'abord —, d'autres conditions au besoin, l'icône et la marque. La ligne s'écrit dans l'`OnInit:` ou l'`OnInstanceInit:` du PNJ ; sans l'un ni l'autre, un `OnInit:` est créé avant l'accolade fermante.
+- **À la frappe** : `questinfo( ` propose les icônes, puis les marques.
 - **Modifier** : la même commande sur un `questinfo`, ou un clic sur sa ligne en clair : ajouter ou réécrire la condition, changer l'icône ou la marque.
 - **Vérifier** :
   - une condition illisible ;

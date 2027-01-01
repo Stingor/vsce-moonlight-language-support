@@ -57,6 +57,16 @@ describe('slotAt', () => {
     return slotAt(text, blank, regions, text.indexOf(marker) + after)
   }
 
+  it('propose l\'icône puis la marque dans questinfo, avec ou sans parenthèses', () => {
+    assert.equal(at('OnInit:\n\tquestinfo( ', '( ', 2)?.kind, 'icon')
+    assert.equal(at('\tquestinfo(\n\t\tQT', 'QT', 2)?.kind, 'icon')
+    assert.equal(at('\tquestinfo( QTYPE_QUEST2, QMARK_, "a > 1" );', 'QMARK_', 6)?.kind, 'mark')
+    assert.equal(at('\tquestinfo QTYPE_QUEST,QM', 'QM', 2)?.kind, 'mark')
+    assert.equal(at('\tquestinfo( A, B, ', 'B, ', 3), undefined)
+    assert.equal(at('\tquestinfo( A, B );\n\tme', 'me', 2)?.kind, 'command')
+    assert.equal(at('\tquesti', 'questi', 6)?.kind, 'command')
+  })
+
   it('propose les commandes en début d\'instruction, pas au milieu', () => {
     assert.equal(at('{\n\tge\n', 'ge', 2)?.kind, 'command')
     assert.equal(at('\tif (.@a) wa', 'wa', 2)?.kind, 'command')

@@ -6,12 +6,13 @@
 // - après `goto` ou `callsub` : les étiquettes du PNJ ;
 // - dans la chaîne que lit une commande : une fonction (`callfunc "…"`), un
 //   événement « Pnj::OnX » (`donpcevent`, `doevent`, `addtimer`…), un PNJ
-//   (`enablenpc`, `disablenpc`…).
+//   (`enablenpc`, `disablenpc`…) ;
+// - dans `questinfo`, l'icône puis la marque.
 
 import { argumentContext } from './idHover'
 import { type Regions, contentOf, regionAt } from './lexer'
 
-export type SlotKind = 'command' | 'label' | 'function' | 'event' | 'npc'
+export type SlotKind = 'command' | 'label' | 'function' | 'event' | 'npc' | 'icon' | 'mark'
 
 export interface Slot {
   kind: SlotKind
@@ -60,6 +61,8 @@ export function slotAt (text: string, blank: string, regions: Regions, offset: n
   if (word.start > 0 && /[.@$'#]/.test(blank[word.start - 1])) return undefined
   const head = blank.slice(Math.max(0, word.start - 40), word.start)
   if (/\b(goto|callsub)\s+$/.test(head)) return { kind: 'label', ...word }
+  const context = argumentContext(blank, word.start)
+  if (context?.command === 'questinfo' && context.arg < 2) return { kind: context.arg === 0 ? 'icon' : 'mark', ...word }
   let before = word.start - 1
   while (before >= 0 && /[ \t]/.test(blank[before])) --before
   // Début d'instruction : après `;`, `{`, `}`, une étiquette, un `)` de

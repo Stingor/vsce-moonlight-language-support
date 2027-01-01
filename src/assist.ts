@@ -9,6 +9,7 @@ import { slotAt } from './completionSlots'
 import { analyze, isRathena } from './documentCache'
 import { argumentContext } from './idHover'
 import { type WorkspaceIndex } from './navigation'
+import { ICONS, MARKS } from './questInfo'
 import { checkNewName, planRename } from './rename'
 import { type CommandDoc, activeOf, parseScriptDocs } from './scriptDocs'
 import { blankRegions } from './scriptChecks'
@@ -129,6 +130,13 @@ export function registerAssist (context: vscode.ExtensionContext, index: Workspa
             return (await index.names('functions')).map(name => item(name, vscode.CompletionItemKind.Function, 'fonction'))
           case 'event':
             return (await index.names('events')).map(name => item(name, vscode.CompletionItemKind.Event, 'événement'))
+          case 'icon':
+          case 'mark':
+            return (slot.kind === 'icon' ? ICONS : MARKS).map(({ constant, label }, rank) => {
+              const made = item(constant, vscode.CompletionItemKind.EnumMember, label)
+              made.sortText = String(rank).padStart(2, '0')
+              return made
+            })
           case 'npc':
             return (await index.names('npcNames')).map(name => item(name, vscode.CompletionItemKind.Class, 'PNJ'))
         }
